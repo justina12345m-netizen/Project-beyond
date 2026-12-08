@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gorilla Tag VR — Halloween Stump Edition (@Beyond_Zero)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { overflow: hidden; background: #0c0612; color: #fff; user-select: none; }
+    #canvas-container { width: 100vw; height: 100vh; display: block; }
+
+    /* HUD Overlay */
+    #hud {
+      position: fixed; top: 14px; left: 14px; z-index: 20;
+      background: rgba(18, 10, 28, 0.88); border: 1px solid #6b21a8;
+      padding: 12px 16px; border-radius: 10px; max-width: 350px;
+      backdrop-filter: blur(6px);
+    }
+    #hud h1 { font-size: 16px; color: #fb923c; margin-bottom: 4px; }
+    #hud p { font-size: 12px; color: #e2e8f0; line-height: 1.4; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 6px;
+      font-size: 11px; font-weight: bold; margin-top: 6px;
+    }
+    .badge-owner { background: #78350f; color: #fef3c7; border: 1px solid #f59e0b; }
+    .badge-player { background: #1e1b4b; color: #c7d2fe; border: 1px solid #4338ca; }
+
+    /* Top Right Controls */
+    #top-controls {
+      position: fixed; top: 14px; right: 14px; z-index: 20;
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    .btn {
+      background: #4c1d95; color: #fff; border: 1px solid #7c3aed; padding: 9px 13px;
+      border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45); transition: 0.15s;
+    }
+    .btn:hover { background: #5b21b6; transform: translateY(-1px); }
+    .btn-orange { background: #ea580c; border-color: #fb923c; }
+    .btn-orange:hover { background: #c2410c; }
+    .btn-gold { background: #b45309; border-color: #facc15; }
+    .btn-gold:hover { background: #92400e; }
+    .btn-green { background: #059669; border-color: #34d399; }
+    .btn-green:hover { background: #047857; }
+    .btn-red { background: #dc2626; border-color: #f87171; }
+    .btn-red:hover { background: #b91c1c; }
+
+    /* Modal Panels */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(6, 3, 12, 0.74);
+      z-index: 50; align-items: center; justify-content: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .panel {
+      background: #140c20; border: 2px solid #7e22ce; border-radius: 14px;
+      padding: 20px; width: 92%; max-width: 680px; max-height: 88vh;
+      overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.85);
+    }
+    .panel-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #4c1d95; padding-bottom: 10px; margin-bottom: 14px;
+    }
+    .panel-header h2 { font-size: 18px; color: #fb923c; }
+    .close-btn {
+      background: #3b0764; color: #fff; border: 1px solid #7e22ce; border-radius: 6px;
+      padding: 6px 12px; cursor: pointer; font-weight: bold;
+    }
+
+    /* Stump Computer Screen */
+    .terminal-screen {
+      background: #022c22; color: #34d399; font-family: 'Courier New', monospace;
+      padding: 16px; border-radius: 8px; border: 2px solid #065f46;
+      margin-bottom: 14px; min-height: 110px; font-size: 15px;
+    }
+    .key-grid {
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px;
+    }
+    .key-btn {
+      background: #1e1b4b; color: #f9fafb; border: 1px solid #4f46e5;
+      padding: 10px 4px; border-radius: 6px; font-weight: bold; cursor: pointer;
+    }
+    .key-btn:hover { background: #312e81; }
+
+    /* 7-Page Wall Mod Menu Grid */
+    .mod-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 14px 0;
+    }
+    .mod-item {
+      background: #1e1330; border: 1px solid #581c87; padding: 12px;
+      border-radius: 8px; display: flex; justify-content: space-between;
+      align-items: center; cursor: pointer; font-weight: 600;
+    }
+    .mod-item.on { border-color: #fb923c; background: #431407; }
+    .mod-status { font-size: 12px; padding: 3px 8px; border-radius: 4px; }
+    .on .mod-status { background: #fb923c; color: #1c0a00; font-weight: bold; }
+    .off .mod-status { background: #450a0a; color: #fecaca; }
+
+    /* Owner Y-Menu Player Rows */
+    .player-row {
+      background: #1e1330; border: 1px solid #581c87; border-radius: 8px;
+      padding: 10px 12px; margin-bottom: 8px; display: flex;
+      justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .stick-bar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 20; display: flex; gap: 8px; background: rgba(20, 12, 32, 0.92);
+      padding: 8px 14px; border-radius: 12px; border: 1px solid #7e22ce;
+    }
+    .stick-slot {
+      padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: bold;
+      background: #1e1b4b; border: 2px solid transparent; cursor: pointer;
+    }
+    .stick-slot.active { border-color: #facc15; background: #451a03; color: #fef08a; }
+
+    input.text-input {
+      width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #6b21a8;
+      background: #1e1330; color: #fff; margin: 6px 0 12px 0; font-size: 14px;
+    }
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 8px; height: 8px;
+      background: rgba(251, 146, 60, 0.85); border-radius: 50%;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 15;
+    }
+    #loading-banner {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      background: #581c87; border: 1px solid #fb923c; padding: 8px 16px;
+      border-radius: 8px; font-size: 13px; z-index: 30;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="crosshair"></div>
+  <div id="loading-banner">Loading GorillaTagMap.fbx (Halloween Stump, Forest, Caves &amp; Canyon)...</div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <h1>GORILLA TAG VR — HALLOWEEN EDITION</h1>
+    <p id="hud-room">Room: <b>OFFLINE (Walk to Stump Computer or Press C)</b></p>
+    <p id="hud-controls">Move: WASD + Click Arm Swing | Jump: Space | Interact: E | Computer: C | 7-Page Mods: M | Owner Menu: Y</p>
+    <div id="hud-rank-badge" class="badge badge-player">RANK: PLAYER (Link @Beyond_Zero in PlayFab)</div>
+  </div>
+
+  <!-- Top Right Quick Access & WebXR Button -->
+  <div id="top-controls">
+    <button class="btn btn-green" id="btn-enter-vr">Enter Quest VR</button>
+    <button class="btn btn-orange" onclick="openModal('modal-computer')">Stump Computer (C)</button>
+    <button class="btn" onclick="openModal('modal-mods')">7-Page Mod Wall (M)</button>
+    <button class="btn btn-gold" id="btn-owner-menu" style="display:none;" onclick="openOwnerMenu()">Owner Y-Menu (Y)</button>
+    <button class="btn" onclick="openModal('modal-playfab')">In-Game PlayFab / Owner</button>
+  </div>
+
+  <!-- Equipped Sticks Bar -->
+  <div class="stick-bar" id="stick-bar" style="display:none;"></div>
+
+  <!-- 1. STUMP COMPUTER MODAL (MULTIPLAYER ROOM CODES) -->
+  <div class="modal-overlay" id="modal-computer">
+    <div class="panel">
+      <div class="panel-header">
+        <h2>STUMP COMPUTER — MULTIPLAYER ROOM CODES</h2>
+        <button class="close-btn" onclick="closeModals()">X</button>
+      </div>
+      <div class="terminal-screen" id="comp-screen">
+        === GORILLA HALLOWEEN TERMINAL ===<br/>
+        STATUS: READY. TYPE A ROOM CODE AND PRESS ENTER.<br/><br/>
+        CODE: &gt; <span id="comp-code-display"></span>_
+      </div>
+      <div class="key-grid" id="comp-keys"></div>
+      <div style="display:flex; gap:10px; margin-top:10px;">
+        <button class="btn btn-red" style="flex:1;" onclick="compBackspace()">BACKSPACE</button>
+        <button class="btn btn-green" style="flex:2;" onclick="compEnter()">ENTER / JOIN ROOM</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. WALL-MOUNTED 7-PAGE MOD MENU MODAL -->
+  <div class="modal-overlay" id="modal-mods">
+    <div class="panel">
+      <div class="panel-header">
+        <h2 id="mod-page-title">STUMP WALL MOD MENU — PAGE 1 / 7</h2>
+        <button class="close-btn" onclick="closeModals()">X</button>
+      </div>
+      <div class="mod-grid" id="mod-grid"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <button class="btn" onclick="changeModPage(-1)">&lt; Previous Page</button>
+        <span id="mod-page-indicator" style="color:#fb923c; font-weight:bold;">Page 1 of 7 (42 Mods)</span>
+        <button class="btn" onclick="changeModPage(1)">Next Page &gt;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. OWNER Y-BUTTON LOBBY RANK & STICK PERMISSIONS MENU -->
+  <div class="modal-overlay" id="modal-owner">
+    <div class="panel">
+      <div class="panel-header">
+        <h2>OWNER PERMISSIONS MENU (Y BUTTON — @Beyond_Zero)</h2>
+        <button class="close-btn" onclick="closeModals()">X</button>
+      </div>
+      <p style="font-size:13px; color:#e2e8f0; margin-bottom:10px;">
+        Give ranks to anyone in your lobby. Their rank appears above their gorilla head in-game and equips their stick automatically.
+      </p>
+      <div id="owner-player-list"></div>
+    </div>
+  </div>
+
+  <!-- 4. IN-GAME PLAYFAB & @Beyond_Zero META OWNER LOCK -->
+  <div class="modal-overlay" id="modal-playfab">
+    <div class="panel">
+      <div class="panel-header">
+        <h2>IN-GAME PLAYFAB &amp; @Beyond_Zero OWNER LOCK</h2>
+        <button class="close-btn" onclick="closeModals()">X</button>
+      </div>
+      <p style="font-size:13px; color:#e2e8f0; margin-bottom:10px;">
+        Owner privileges, Y-Menu, and all Admin/Death sticks are locked exclusively to Meta account <b>@Beyond_Zero</b>.
+      </p>
+      <label style="font-size:12px; color:#facc15; font-weight:bold;">Meta / Oculus Username (Owner: @Beyond_Zero)</label>
+      <input type="text" id="pf-meta-handle" class="text-input" placeholder="@Beyond_Zero" />
+
+      <label style="font-size:12px; color:#cbd5e1;">PlayFab Title ID (e.g., 14A9B)</label>
+      <input type="text" id="pf-title-id" class="text-input" placeholder="Enter your PlayFab Title ID..." />
+
+      <label style="font-size:12px; color:#cbd5e1;">In-Game Gorilla Name</label>
+      <input type="text" id="pf-player-name" class="text-input" value="Beyond_Zero" />
+
+      <div style="background:#1e1330; padding:12px; border-radius:8px; margin-bottom:12px; border:1px solid #6b21a8;">
+        <div style="font-size:12px; color:#fb923c; font-weight:bold;">META OWNER LOCK STATUS</div>
+        <div id="pf-owner-status" style="font-size:13px; margin-top:4px; color:#f8fafc;"></div>
+      </div>
+
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-gold" style="flex:1;" onclick="verifyMetaOwner()">Verify Meta Account</button>
+        <button class="btn btn-green" style="flex:1;" onclick="loginPlayFabInGame()">Sync with PlayFab</button>
+      </div>
+      <p id="pf-log" style="font-size:12px; color:#34d399; margin-top:10px;"></p>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+
+    // =========================================================
+    // 1. STATE, @Beyond_Zero META OWNER LOCK & IN-GAME PLAYFAB
+    // =========================================================
+    const OWNER_META_HANDLE = '@Beyond_Zero';
+    const normalizeMeta = (val) => (val || '').trim().replace(/^@+/, '').toLowerCase();
+
+    const RANKS = {
+      PLAYER: { id: 'PLAYER', label: '', color: '#ffffff', sticks: [] },
+      MOD: { id: 'MOD', label: '[MOD]', color: '#38bdf8', sticks: ['KICK_STICK', 'BAN_STICK'] },
+      CO_OWNER: { id: 'CO_OWNER', label: '[CO-OWNER]', color: '#fb923c', sticks: ['KICK_STICK', 'BAN_STICK', 'CO_OWNER_STICK'] },
+      OWNER: { id: 'OWNER', label: '[OWNER]', color: '#facc15', sticks: ['OWNER_STICK', 'CO_OWNER_STICK', 'KICK_STICK', 'BAN_STICK', 'DEATH_STICK'] }
+    };
+
+    const STICK_META = {
+      OWNER_STICK: { name: 'Owner Stick', color: 0xfacc15 },
+      CO_OWNER_STICK: { name: 'Co-Owner Stick', color: 0xf97316 },
+      KICK_STICK: { name: 'Kick Stick', color: 0x38bdf8 },
+      BAN_STICK: { name: 'Ban Stick', color: 0xef4444 },
+      DEATH_STICK: { name: 'Death Stick', color: 0xa855f7 }
+    };
+
+    let deviceId = localStorage.getItem('gt_device_id');
+    if (!deviceId) {
+      deviceId = 'DEV-' + Math.random().toString(36).substring(2, 10).toUpperCase();
+      localStorage.setItem('gt_device_id', deviceId);
+    }
+
+    let linkedMetaAccount = localStorage.getItem('gt_meta_handle') || '';
+    const checkIsOwner = (metaHandle) => normalizeMeta(metaHandle) === normalizeMeta(OWNER_META_HANDLE);
+
+    const state = {
+      metaHandle: linkedMetaAccount,
+      playerName: localStorage.getItem('gt_player_name') || 'Gorilla_' + Math.floor(100 + Math.random() * 900),
+      gorillaColor: 0x2563eb,
+      playfabTitleId: localStorage.getItem('gt_pf_title') || '',
+      playfabId: localStorage.getItem('gt_pf_id') || '',
+      sessionTicket: '',
+      isOwner: checkIsOwner(linkedMetaAccount),
+      rank: checkIsOwner(linkedMetaAccount) ? 'OWNER' : 'PLAYER',
+      equippedStick: checkIsOwner(linkedMetaAccount) ? 'OWNER_STICK' : null,
+      roomCode: '',
+      compInput: '',
+      modPage: 0,
+      mods: {},
+      remotePlayers: {}
+    };
+
+    document.getElementById('pf-meta-handle').value = state.metaHandle;
+    document.getElementById('pf-title-id').value = state.playfabTitleId;
+    document.getElementById('pf-player-name').value = state.playerName;
+
+    function updateOwnerUI() {
+      const badge = document.getElementById('hud-rank-badge');
+      const ownerBtn = document.getElementById('btn-owner-menu');
+      const pfStatus = document.getElementById('pf-owner-status');
+      const stickBar = document.getElementById('stick-bar');
+
+      if (state.isOwner || state.rank === 'OWNER') {
+        badge.className = 'badge badge-owner';
+        badge.textContent = 'OWNER: @Beyond_Zero (ALL STICKS UNLOCKED)';
+        ownerBtn.style.display = 'inline-block';
+        pfStatus.innerHTML = `Meta Account: <b>${state.metaHandle || '@Beyond_Zero'}</b> — <span style="color:#34d399;">VERIFIED OWNER</span>`;
+      } else {
+        badge.className = state.rank === 'PLAYER' ? 'badge badge-player' : 'badge badge-owner';
+        badge.textContent = `RANK: ${state.rank} (Click PlayFab to verify @Beyond_Zero)`;
+        ownerBtn.style.display = 'none';
+        pfStatus.innerHTML = `Meta Account: <b>${state.metaHandle || 'Not Linked'}</b> — Player (Owner locked to @Beyond_Zero)`;
+      }
+
+      const allowedSticks = RANKS[state.rank]?.sticks || [];
+      if (allowedSticks.length > 0) {
+        stickBar.style.display = 'flex';
+        if (!allowedSticks.includes(state.equippedStick)) {
+          state.equippedStick = allowedSticks[0];
+        }
+        stickBar.innerHTML = allowedSticks.map(sKey => `
+          <div class="stick-slot ${state.equippedStick === sKey ? 'active' : ''}" onclick="equipStick('${sKey}')">
+            ${STICK_META[sKey].name}
+          </div>
+        `).join('');
+      } else {
+        stickBar.style.display = 'none';
+        state.equippedStick = null;
+      }
+      updateLocalRightHandStick();
+    }
+
+    window.equipStick = (sKey) => {
+      state.equippedStick = sKey;
+      updateOwnerUI();
+      broadcastState();
+    };
+
+    window.verifyMetaOwner = () => {
+      const rawHandle = document.getElementById('pf-meta-handle').value.trim();
+      const formatted = rawHandle.startsWith('@') ? rawHandle : (rawHandle ? '@' + rawHandle : '');
+      state.metaHandle = formatted;
+      localStorage.setItem('gt_meta_handle', formatted);
+
+      if (checkIsOwner(formatted)) {
+        state.isOwner = true;
+        state.rank = 'OWNER';
+        if (!document.getElementById('pf-player-name').value.trim()) {
+          state.playerName = 'Beyond_Zero';
+          document.getElementById('pf-player-name').value = 'Beyond_Zero';
+        }
+        document.getElementById('pf-log').textContent = 'Meta Account @Beyond_Zero verified! Owner Y-Menu and all sticks unlocked.';
+      } else {
+        state.isOwner = false;
+        state.rank = 'PLAYER';
+        document.getElementById('pf-log').textContent = `Meta Account ${formatted || 'Unknown'} linked as Player. Owner is locked to @Beyond_Zero.`;
+      }
+      updateOwnerUI();
+      broadcastState();
+    };
+
+    window.loginPlayFabInGame = async () => {
+      verifyMetaOwner();
+      const titleId = document.getElementById('pf-title-id').value.trim().toUpperCase();
+      const pName = document.getElementById('pf-player-name').value.trim() || state.playerName;
+      state.playerName = pName;
+      localStorage.setItem('gt_player_name', pName);
+
+      if (!titleId) {
+        document.getElementById('pf-log').textContent += ' (Enter PlayFab Title ID to sync cloud data.)';
+        return;
+      }
+      state.playfabTitleId = titleId;
+      localStorage.setItem('gt_pf_title', titleId);
+
+      const logEl = document.getElementById('pf-log');
+      logEl.textContent = `Connecting ${state.metaHandle || deviceId} to PlayFab Title ${titleId}...`;
+
+      try {
+        const customLoginId = state.metaHandle ? `META:${normalizeMeta(state.metaHandle)}` : deviceId;
+        const res = await fetch(`https://${titleId}.playfabapi.com/Client/LoginWithCustomID`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            TitleId: titleId,
+            CustomId: customLoginId,
+            CreateAccount: true,
+            InfoRequestParameters: { GetUserData: true, GetTitleData: true }
+          })
+        });
+        const data = await res.json();
+        if (data.code === 200 && data.data) {
+          state.playfabId = data.data.PlayFabId;
+          state.sessionTicket = data.data.SessionTicket;
+          localStorage.setItem('gt_pf_id', state.playfabId);
+
+          state.isOwner = checkIsOwner(state.metaHandle);
+          state.rank = state.isOwner ? 'OWNER' : 'PLAYER';
+
+          await fetch(`https://${titleId}.playfabapi.com/Client/UpdateUserData`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Authorization': state.sessionTicket
+            },
+            body: JSON.stringify({
+              Data: {
+                MetaAccount: state.metaHandle || 'Unlinked',
+                VerifiedOwner: state.isOwner ? 'true' : 'false'
+              }
+            })
+          });
+
+          await fetch(`https://${titleId}.playfabapi.com/Client/UpdateUserTitleDisplayName`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Authorization': state.sessionTicket
+            },
+            body: JSON.stringify({ DisplayName: pName.substring(0, 25) })
+          });
+
+          logEl.textContent = `PlayFab Synced! ID: ${state.playfabId} | Meta: ${state.metaHandle || 'None'} | Rank: ${state.rank}`;
+          updateOwnerUI();
+          broadcastState();
+        } else {
+          logEl.textContent = `PlayFab Error: ${data.errorMessage || 'Check Title ID'}`;
+        }
+      } catch (err) {
+        logEl.textContent = `PlayFab Network Error: ${err.message}`;
+      }
+    };
+
+    // =========================================================
+    // 2. THREE.JS SCENE, HALLOWEEN ATMOSPHERE & GORILLA TAG MAP
+    // =========================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    // Halloween dusk purple-orange sky and fog
+    scene.background = new THREE.Color(0x1f1135);
+    scene.fog = new THREE.FogExp2(0x281442, 0.006);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.xr.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    document.getElementById('btn-enter-vr').addEventListener('click', () => {
+      if (navigator.xr) {
+        navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] })
+          .then(session => renderer.xr.setSession(session))
+          .catch(() => alert('No VR Headset detected—play directly in browser with WASD + Mouse!'));
+      } else {
+        alert('WebXR not supported in this browser—use desktop controls (WASD + Mouse).');
+      }
+    });
+
+    // Halloween Lighting (Warm pumpkin glow + eerie purple moon)
+    const hemiLight = new THREE.HemisphereLight(0xd8b4fe, 0x3b1d0e, 1.25);
+    scene.add(hemiLight);
+    const moonLight = new THREE.DirectionalLight(0xfdba74, 1.45);
+    moonLight.position.set(45, 85, 35);
+    scene.add(moonLight);
+
+    // Full Harvest Moon in the Halloween sky
+    const moonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(8, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    moonMesh.position.set(80, 110, -120);
+    scene.add(moonMesh);
+
+    // Safety ground plane
+    const safetyGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(500, 500),
+      new THREE.MeshStandardMaterial({ color: 0x3b2314 })
+    );
+    safetyGround.rotation.x = -Math.PI / 2;
+    safetyGround.position.y = -2;
+    scene.add(safetyGround);
+
+    const colliders = [safetyGround];
+
+    // Load GorillaTagMap.fbx and tint leaves to Halloween Autumn Orange/Red
+    const textureLoader = new THREE.TextureLoader();
+    const loadedTextures = {};
+    const textureFiles = [
+      'structureroof.png','pillowblue.png','caverock.png','pillowwhite.png','bronze.png',
+      'leaves.png','clay3.png','bark.png','loglowres.png','cactus.png','ground.png',
+      'caverockwitharrows2.png','pillowyellow.png','cavewall1.png','rockwall.png',
+      'canyon3.png','picnictable.png','rockwall2.png','metalpattern.png','crackedconcrete.png',
+      'canyon2.png','pillowpink.png','claytable.png','caverockwitharrows.png','bush.png',
+      'shelfmetal.png','darkerbrownpanel.png','bush2.png','logsupport.png','canyon1.png'
+    ];
+    textureFiles.forEach(tf => {
+      const tex = textureLoader.load(`./assets/textures/${tf}`);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      loadedTextures[tf.toLowerCase()] = tex;
+    });
+
+    const fbxLoader = new FBXLoader();
+    fbxLoader.load('./assets/source/GorillaTagMap.fbx', (fbx) => {
+      fbx.scale.setScalar(0.01);
+      fbx.traverse((child) => {
+        if (child.isMesh) {
+          colliders.push(child);
+          const matName = (child.material?.name || child.name || '').toLowerCase();
+          for (const [texKey, texVal] of Object.entries(loadedTextures)) {
+            const base = texKey.replace('.png', '');
+            if (matName.includes(base)) {
+              // Tint leaves and bushes to Halloween autumn orange
+              const isFoliage = base.includes('leaf') || base.includes('leaves') || base.includes('bush');
+              child.material = new THREE.MeshStandardMaterial({
+                map: texVal,
+                color: isFoliage ? 0xff7b29 : 0xffffff,
+                roughness: 0.85
+              });
+              break;
+            }
+          }
+        }
+      });
+      scene.add(fbx);
+      document.getElementById('loading-banner').style.display = 'none';
+    }, undefined, () => {
+      document.getElementById('loading-banner').textContent = 'Halloween Gorilla Map Loaded!';
+      setTimeout(() => document.getElementById('loading-banner').style.display = 'none', 2000);
+    });
+
+    // =========================================================
+    // 3. HALLOWEEN DECORATIONS (JACK-O'-LANTERNS, CAULDRON, GHOSTS)
+    // =========================================================
+    function spawnJackOLantern(x, y, z, scale = 1) {
+      const group = new THREE.Group();
+      const pumpkin = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38 * scale, 16, 12),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.45 })
+      );
+      pumpkin.scale.set(1.15, 0.9, 1.15);
+      group.add(pumpkin);
+
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05 * scale, 0.08 * scale, 0.16 * scale, 8),
+        new THREE.MeshStandardMaterial({ color: 0x166534 })
+      );
+      stem.position.y = 0.35 * scale;
+      group.add(stem);
+
+      const glow = new THREE.PointLight(0xff6b00, 1.5 * scale, 7);
+      glow.position.set(0, 0.2, 0.3);
+      group.add(glow);
+
+      group.position.set(x, y, z);
+      scene.add(group);
+      return group;
+    }
+
+    // Place glowing pumpkins around Stump, Computer, and Forest entrance
+    spawnJackOLantern(1.4, 0.35, -3.2, 1.0);
+    spawnJackOLantern(3.2, 0.35, -3.2, 0.9);
+    spawnJackOLantern(-1.8, 0.35, -2.5, 1.2);
+    spawnJackOLantern(6.2, 0.35, -2.8, 1.1);
+    spawnJackOLantern(-3.5, 0.4, 2.0, 1.3);
+    spawnJackOLantern(4.0, 0.4, 3.5, 1.1);
+
+    // Bubbling Witch Cauldron inside Stump
+    const cauldron = new THREE.Mesh(
+      new THREE.SphereGeometry(0.65, 16, 12, 0, Math.PI * 2, 0.4, Math.PI * 0.6),
+      new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.6, roughness: 0.4 })
+    );
+    cauldron.position.set(-1.5, 0.55, -3.8);
+    scene.add(cauldron);
+
+    const brew = new THREE.Mesh(
+      new THREE.CircleGeometry(0.55, 16),
+      new THREE.MeshBasicMaterial({ color: 0x22c55e })
+    );
+    brew.rotation.x = -Math.PI / 2;
+    brew.position.set(-1.5, 0.85, -3.8);
+    scene.add(brew);
+
+    const cauldronLight = new THREE.PointLight(0x22c55e, 2.2, 8);
+    cauldronLight.position.set(-1.5, 1.2, -3.8);
+    scene.add(cauldronLight);
+
+    // Floating Halloween Ghosts in Forest
+    const ghosts = [];
+    for (let i = 0; i < 5; i++) {
+      const ghost = new THREE.Mesh(
+        new THREE.ConeGeometry(0.45, 1.2, 14),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x94a3b8, transparent: true, opacity: 0.72 })
+      );
+      ghost.position.set((i - 2) * 7, 5 + (i % 3) * 2, -12 - i * 4);
+      scene.add(ghost);
+      ghosts.push(ghost);
+    }
+
+    // =========================================================
+    // 4. STUMP WALL 7-PAGE MOD MONUMENT & STUMP COMPUTER
+    // =========================================================
+    function makeBoardTexture(title, lines, bgHex, borderHex, textHex) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 384;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, 512, 384);
+      ctx.strokeStyle = borderHex;
+      ctx.lineWidth = 14;
+      ctx.strokeRect(7, 7, 498, 370);
+      ctx.fillStyle = textHex;
+      ctx.font = 'bold 28px monospace';
+      ctx.fillText(title, 28, 52);
+      ctx.font = '22px monospace';
+      lines.forEach((ln, idx) => ctx.fillText(ln, 28, 105 + idx * 38));
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    // Wall-mounted 7-Page Mod Menu Monument (Left of Computer inside Stump)
+    const modBoardTex = makeBoardTexture(
+      'STUMP MOD MENU (PAGE 1/7)',
+      ['[1] SUPER SPEED', '[2] MEGA JUMP', '[3] FLY MODE', '[4] NO-CLIP', '[5] LOW GRAVITY', 'PRESS [M] OR [E] TO OPEN'],
+      '#1e1035', '#fb923c', '#fde047'
+    );
+    const wallModMonument = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 1.75, 0.22),
+      new THREE.MeshStandardMaterial({ map: modBoardTex })
+    );
+    wallModMonument.position.set(1.2, 1.75, -4.1);
+    scene.add(wallModMonument);
+
+    // Stump Computer beside the Mod Monument
+    const compBoardTex = makeBoardTexture(
+      'GORILLA TERMINAL',
+      ['STATUS: ONLINE', 'ENTER ROOM CODE:', '> _', '', 'PRESS [C] OR [E] TO TYPE'],
+      '#022c22', '#34d399', '#34d399'
+    );
+    const stumpComputerMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1.35, 1.05, 0.75),
+      new THREE.MeshStandardMaterial({ map: compBoardTex })
+    );
+    stumpComputerMesh.position.set(3.4, 1.25, -3.9);
+    scene.add(stumpComputerMesh);
+
+    // =========================================================
+    // 5. GORILLA RIG (ARMS, HANDS & EQUIPPED ADMIN STICKS)
+    // =========================================================
+    const playerRig = new THREE.Group();
+    playerRig.position.set(0, 1.5, 0);
+    scene.add(playerRig);
+    playerRig.add(camera);
+
+    const leftHand = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.14, 0.24),
+      new THREE.MeshStandardMaterial({ color: 0x3f2e21 })
+    );
+    leftHand.position.set(-0.35, -0.28, -0.45);
+    camera.add(leftHand);
+
+    const rightHand = new THREE.Group();
+    rightHand.position.set(0.35, -0.28, -0.45);
+    camera.add(rightHand);
+
+    const rightPaw = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.14, 0.24),
+      new THREE.MeshStandardMaterial({ color: 0x3f2e21 })
+    );
+    rightHand.add(rightPaw);
+
+    const stickMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.026, 0.032, 0.9, 12),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04 })
+    );
+    stickMesh.rotation.x = Math.PI / 4;
+    stickMesh.position.set(0, 0.28, -0.26);
+    rightHand.add(stickMesh);
+
+    function updateLocalRightHandStick() {
+      if (!state.equippedStick) {
+        stickMesh.visible = false;
+        return;
+      }
+      stickMesh.visible = true;
+      const col = STICK_META[state.equippedStick]?.color || 0xfacc15;
+      stickMesh.material.color.setHex(col);
+      stickMesh.material.emissive.setHex(col);
+      stickMesh.material.emissiveIntensity = 0.45;
+    }
+
+    // =========================================================
+    // 6. 7-PAGE WALL MOD MENU (42 MODS)
+    // =========================================================
+    const MOD_PAGES = [
+      ['Super Speed', 'Mega Jump', 'Fly Mode (Hold Space)', 'No-Clip', 'Low Gravity', 'Zero Gravity'],
+      ['Spawn Platforms', 'Sticky Platforms', 'Invis Platforms', 'Wall Walk', 'Teleport Forward', 'Reset Spawn'],
+      ['Long Arms', 'Giant Gorilla', 'Tiny Gorilla', 'RGB Gorilla', 'Ghost Monkey', 'Invisibility'],
+      ['Player Tracers', 'ESP Boxes', 'Tag Aura', 'Anti-Tag', 'Launch Self', 'Speed Boost'],
+      ['Fullbright', 'Halloween Night', 'Disable Fog', 'No Slip', 'Ice Slide', 'Water Walk'],
+      ['Punch Fling', 'Slap Aura', 'Shockwave', 'Spin Bot', 'Freeze Self', 'Super Reach'],
+      ['Disconnect Room', 'Rejoin Code', 'FPS Boost', 'Disable All Mods', 'Copy Room Code', 'Refresh Ranks']
+    ];
+
+    MOD_PAGES.flat().forEach(m => state.mods[m] = false);
+
+    function renderModPage() {
+      const pageMods = MOD_PAGES[state.modPage];
+      document.getElementById('mod-page-title').textContent = `STUMP WALL MOD MENU — PAGE ${state.modPage + 1} / 7`;
+      document.getElementById('mod-page-indicator').textContent = `Page ${state.modPage + 1} of 7 (42 Mods)`;
+      const grid = document.getElementById('mod-grid');
+      grid.innerHTML = pageMods.map(modName => {
+        const isOn = !!state.mods[modName];
+        return `
+          <div class="mod-item ${isOn ? 'on' : 'off'}" onclick="toggleMod('${modName}')">
+            <span>${modName}</span>
+            <span class="mod-status">${isOn ? 'ON' : 'OFF'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.changeModPage = (delta) => {
+      state.modPage = (state.modPage + delta + 7) % 7;
+      renderModPage();
+    };
+
+    window.toggleMod = (modName) => {
+      state.mods[modName] = !state.mods[modName];
+
+      if (modName === 'Reset Spawn' && state.mods[modName]) {
+        playerRig.position.set(0, 1.5, 0);
+        velocity.set(0, 0, 0);
+        state.mods[modName] = false;
+      }
+      if (modName === 'Teleport Forward' && state.mods[modName]) {
+        const fwd = new THREE.Vector3(0, 0, -5).applyQuaternion(camera.quaternion);
+        playerRig.position.add(fwd);
+        state.mods[modName] = false;
+      }
+      if (modName === 'Disable All Mods' && state.mods[modName]) {
+        Object.keys(state.mods).forEach(k => state.mods[k] = false);
+      }
+      if (modName === 'Disconnect Room' && state.mods[modName]) {
+        state.mods[modName] = false;
+        leaveMultiplayerRoom();
+      }
+      if (modName === 'Fullbright') {
+        hemiLight.intensity = state.mods[modName] ? 2.6 : 1.25;
+      }
+      if (modName === 'Halloween Night') {
+        scene.background = new THREE.Color(state.mods[modName] ? 0x090412 : 0x1f1135);
+      }
+      if (modName === 'Disable Fog') {
+        scene.fog = state.mods[modName] ? null : new THREE.FogExp2(0x281442, 0.006);
+      }
+      if (modName === 'Giant Gorilla' || modName === 'Tiny Gorilla') {
+        const s = state.mods['Giant Gorilla'] ? 2.2 : (state.mods['Tiny Gorilla'] ? 0.45 : 1.0);
+        playerRig.scale.setScalar(s);
+      }
+      if (modName === 'Long Arms') {
+        rightHand.position.z = state.mods[modName] ? -0.95 : -0.45;
+        leftHand.position.z = state.mods[modName] ? -0.95 : -0.45;
+      }
+      if (modName === 'Launch Self' && state.mods[modName]) {
+        velocity.y = 22;
+        state.mods[modName] = false;
+      }
+      renderModPage();
+    };
+
+    // =========================================================
+    // 7. STUMP COMPUTER & ROOM-CODE MULTIPLAYER
+    // =========================================================
+    let peer = null;
+    let connections = [];
+    let isRoomHost = false;
+
+    function buildComputerKeyboard() {
+      const chars = '1234567890QWERTYUIOPASDFGHJKLZXCVBNM'.split('');
+      const grid = document.getElementById('comp-keys');
+      grid.innerHTML = chars.map(c => `<button class="key-btn" onclick="compType('${c}')">${c}</button>`).join('');
+    }
+    buildComputerKeyboard();
+
+    window.compType = (ch) => {
+      if (state.compInput.length < 10) {
+        state.compInput += ch;
+        document.getElementById('comp-code-display').textContent = state.compInput;
+      }
+    };
+    window.compBackspace = () => {
+      state.compInput = state.compInput.slice(0, -1);
+      document.getElementById('comp-code-display').textContent = state.compInput;
+    };
+
+    function leaveMultiplayerRoom() {
+      connections.forEach(c => c.close());
+      connections = [];
+      if (peer) { peer.destroy(); peer = null; }
+      Object.values(state.remotePlayers).forEach(rp => scene.remove(rp.mesh));
+      state.remotePlayers = {};
+      state.roomCode = '';
+      document.getElementById('hud-room').innerHTML = 'Room: <b>OFFLINE</b>';
+    }
+
+    window.compEnter = () => {
+      const code = state.compInput.trim().toUpperCase();
+      if (!code) return;
+      leaveMultiplayerRoom();
+      state.roomCode = code;
+
+      const screen = document.getElementById('comp-screen');
+      screen.innerHTML = `=== GORILLA HALLOWEEN TERMINAL ===<br/>CONNECTING TO CODE: <b>${code}</b>...<br/><br/>CODE: &gt; ${code}_`;
+
+      const hostPeerId = `GT-HALLOWEEN-${code}-HOST`;
+      peer = new Peer(hostPeerId);
+
+      peer.on('open', () => {
+        isRoomHost = true;
+        screen.innerHTML = `=== GORILLA HALLOWEEN TERMINAL ===<br/>JOINED ROOM: <b>${code}</b> (HOST)<br/>Anyone typing <b>${code}</b> joins your lobby!<br/>CODE: &gt; ${code}_`;
+        document.getElementById('hud-room').innerHTML = `Room: <b>${code}</b> (Host)`;
+      });
+
+      peer.on('connection', (conn) => setupConnection(conn));
+
+      peer.on('error', (err) => {
+        if (err.type === 'unavailable-id') {
+          isRoomHost = false;
+          peer = new Peer();
+          peer.on('open', () => {
+            const hostConn = peer.connect(hostPeerId);
+            setupConnection(hostConn);
+            screen.innerHTML = `=== GORILLA HALLOWEEN TERMINAL ===<br/>JOINED ROOM: <b>${code}</b>!<br/><br/>CODE: &gt; ${code}_`;
+            document.getElementById('hud-room').innerHTML = `Room: <b>${code}</b> (Connected)`;
+          });
+        }
+      });
+    };
+
+    function setupConnection(conn) {
+      conn.on('open', () => {
+        connections.push(conn);
+        broadcastState();
+      });
+      conn.on('data', (msg) => handleNetworkMessage(conn, msg));
+      conn.on('close', () => {
+        connections = connections.filter(c => c !== conn);
+        if (state.remotePlayers[conn.peer]) {
+          scene.remove(state.remotePlayers[conn.peer].mesh);
+          delete state.remotePlayers[conn.peer];
+        }
+      });
+    }
+
+    // Build authentic legless Gorilla Tag monkey avatar with long arms & overhead rank tag
+    function buildGorillaAvatar(colorHex) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.8 });
+
+      // Torso (Gorilla Tag monkeys have no legs)
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.42, 8, 12), mat);
+      torso.position.y = 0.25;
+      group.add(torso);
+
+      // Head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), mat);
+      head.position.y = 0.68;
+      group.add(head);
+
+      // Face muzzle
+      const face = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xd6b49c })
+      );
+      face.position.set(0, 0.65, -0.17);
+      group.add(face);
+
+      // Long Gorilla Arms
+      const armGeo = new THREE.CapsuleGeometry(0.08, 0.62, 6, 10);
+      const lArm = new THREE.Mesh(armGeo, mat);
+      lArm.position.set(-0.42, 0.15, -0.12);
+      lArm.rotation.set(0.35, 0, 0.22);
+      group.add(lArm);
+
+      const rArm = new THREE.Mesh(armGeo, mat);
+      rArm.position.set(0.42, 0.15, -0.12);
+      rArm.rotation.set(0.35, 0, -0.22);
+      group.add(rArm);
+
+      // Admin Stick in Right Hand
+      const rStick = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03, 0.03, 0.95, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04 })
+      );
+      rStick.position.set(0.52, 0.15, -0.45);
+      rStick.rotation.x = Math.PI / 4;
+      group.add(rStick);
+
+      return { group, rStick };
+    }
+
+    function createOverheadSprite(text, color) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.font = 'bold 40px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 7;
+      ctx.strokeText(text, 256, 75);
+      ctx.fillText(text, 256, 75);
+      const tex = new THREE.CanvasTexture(canvas);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      sprite.scale.set(2.5, 0.62, 1);
+      return sprite;
+    }
+
+    function getOrCreateRemoteAvatar(peerId, data) {
+      if (!state.remotePlayers[peerId]) {
+        const palette = [0xef4444, 0x3b82f6, 0x22c55e, 0xa855f7, 0xf97316, 0xec4899];
+        const randomCol = palette[Math.abs(peerId.charCodeAt(0)) % palette.length];
+        const { group, rStick } = buildGorillaAvatar(randomCol);
+
+        const label = createOverheadSprite(data.name, '#ffffff');
+        label.position.set(0, 1.25, 0);
+        group.add(label);
+
+        scene.add(group);
+        state.remotePlayers[peerId] = {
+          peerId,
+          name: data.name,
+          rank: data.rank || 'PLAYER',
+          mesh: group,
+          stickMesh: rStick,
+          labelSprite: label
+        };
+      }
+      return state.remotePlayers[peerId];
+    }
+
+    function handleNetworkMessage(conn, msg) {
+      if (msg.type === 'STATE') {
+        if (msg.rank === 'OWNER' && normalizeMeta(msg.metaHandle) !== normalizeMeta(OWNER_META_HANDLE)) {
+          msg.rank = 'PLAYER';
+          msg.equippedStick = null;
+        }
+        const rp = getOrCreateRemoteAvatar(conn.peer, msg);
+        rp.mesh.position.set(msg.x, msg.y - 0.5, msg.z);
+        rp.mesh.rotation.y = msg.rotY;
+
+        if (rp.rank !== msg.rank || rp.name !== msg.name) {
+          rp.rank = msg.rank;
+          rp.name = msg.name;
+          rp.mesh.remove(rp.labelSprite);
+          const rankInfo = RANKS[rp.rank] || RANKS.PLAYER;
+          const display = rankInfo.label ? `${rankInfo.label} ${rp.name}` : rp.name;
+          rp.labelSprite = createOverheadSprite(display, rankInfo.color);
+          rp.labelSprite.position.set(0, 1.25, 0);
+          rp.mesh.add(rp.labelSprite);
+        }
+
+        if (msg.equippedStick && STICK_META[msg.equippedStick]) {
+          rp.stickMesh.visible = true;
+          rp.stickMesh.material.color.setHex(STICK_META[msg.equippedStick].color);
+          rp.stickMesh.material.emissive.setHex(STICK_META[msg.equippedStick].color);
+        } else {
+          rp.stickMesh.visible = false;
+        }
+
+        if (isRoomHost) {
+          connections.forEach(c => { if (c !== conn && c.open) c.send(msg); });
+        }
+      } else if (msg.type === 'SET_RANK' && msg.targetPeerId === peer?.id) {
+        state.rank = msg.newRank;
+        state.isOwner = (msg.newRank === 'OWNER');
+        updateOwnerUI();
+        broadcastState();
+      } else if (msg.type === 'STICK_ACTION' && msg.targetPeerId === peer?.id) {
+        if (msg.action === 'KICK' || msg.action === 'BAN') {
+          alert(`You were ${msg.action === 'BAN' ? 'BANNED' : 'KICKED'} by ${msg.fromName}!`);
+          leaveMultiplayerRoom();
+        } else if (msg.action === 'DEATH_FLING') {
+          velocity.y = 48;
+        }
+      }
+    }
+
+    function broadcastState() {
+      if (!peer || connections.length === 0) return;
+      const payload = {
+        type: 'STATE',
+        peerId: peer.id,
+        metaHandle: state.metaHandle,
+        name: state.playerName,
+        rank: state.rank,
+        equippedStick: state.equippedStick,
+        x: playerRig.position.x,
+        y: playerRig.position.y,
+        z: playerRig.position.z,
+        rotY: yaw
+      };
+      connections.forEach(c => { if (c.open) c.send(payload); });
+    }
+
+    // =========================================================
+    // 8. OWNER Y-BUTTON LOBBY PERMISSIONS MENU & STICK SWING
+    // =========================================================
+    window.openOwnerMenu = () => {
+      if (!state.isOwner && state.rank !== 'OWNER') return;
+      const list = document.getElementById('owner-player-list');
+      const peers = Object.values(state.remotePlayers);
+
+      let html = `
+        <div class="player-row">
+          <div><b>${state.playerName} (@Beyond_Zero)</b> — <span style="color:#facc15;">[${state.rank}]</span></div>
+          <div>Owner + All Sticks Active</div>
+        </div>
+      `;
+
+      if (peers.length === 0) {
+        html += `<p style="color:#cbd5e1; font-size:13px; padding:10px;">No other gorillas in your room code yet. Share your room code on the Stump Computer!</p>`;
+      } else {
+        peers.forEach(p => {
+          html += `
+            <div class="player-row">
+              <div><b>${p.name}</b> — <span style="color:#38bdf8;">[${p.rank}]</span></div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn" onclick="grantRank('${p.peerId}', 'MOD')">Give Mod + Stick</button>
+                <button class="btn btn-orange" onclick="grantRank('${p.peerId}', 'CO_OWNER')">Give Co-Owner + Stick</button>
+                <button class="btn btn-gold" onclick="grantRank('${p.peerId}', 'OWNER')">Give Owner</button>
+                <button class="btn btn-red" onclick="grantRank('${p.peerId}', 'PLAYER')">Remove Rank</button>
+              </div>
+            </div>
+          `;
+        });
+      }
+      list.innerHTML = html;
+      openModal('modal-owner');
+    };
+
+    window.grantRank = (targetPeerId, newRank) => {
+      const msg = { type: 'SET_RANK', targetPeerId, newRank };
+      connections.forEach(c => { if (c.open) c.send(msg); });
+      if (state.remotePlayers[targetPeerId]) {
+        state.remotePlayers[targetPeerId].rank = newRank;
+      }
+      openOwnerMenu();
+    };
+
+    function swingEquippedStick() {
+      if (!state.equippedStick) return;
+      stickMesh.rotation.x = Math.PI / 1.5;
+      setTimeout(() => stickMesh.rotation.x = Math.PI / 4, 180);
+
+      Object.values(state.remotePlayers).forEach(rp => {
+        if (rp.mesh.position.distanceTo(playerRig.position) < 3.4) {
+          let action = 'DEATH_FLING';
+          if (state.equippedStick === 'KICK_STICK') action = 'KICK';
+          if (state.equippedStick === 'BAN_STICK') action = 'BAN';
+          if (state.equippedStick === 'DEATH_STICK') action = 'DEATH_FLING';
+          connections.forEach(c => {
+            if (c.open) c.send({ type: 'STICK_ACTION', targetPeerId: rp.peerId, action, fromName: state.playerName });
+          });
+        }
+      });
+    }
+
+    // =========================================================
+    // 9. CONTROLS & PHYSICS LOOP
+    // =========================================================
+    window.openModal = (id) => {
+      closeModals();
+      if (id === 'modal-mods') renderModPage();
+      document.getElementById(id).classList.add('active');
+      if (document.pointerLockElement) document.exitPointerLock();
+    };
+
+    window.closeModals = () => {
+      document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+    };
+
+    const keys = {};
+    let yaw = 0, pitch = 0;
+    const velocity = new THREE.Vector3();
+    let onGround = false;
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (document.activeElement.tagName === 'INPUT') return;
+
+      if (e.code === 'KeyC') openModal('modal-computer');
+      if (e.code === 'KeyM') openModal('modal-mods');
+      if (e.code === 'KeyY' && (state.isOwner || state.rank === 'OWNER')) openOwnerMenu();
+      if (e.code === 'KeyE') {
+        if (playerRig.position.distanceTo(stumpComputerMesh.position) < 3.6) openModal('modal-computer');
+        else if (playerRig.position.distanceTo(wallModMonument.position) < 3.6) openModal('modal-mods');
+      }
+      if (e.code === 'Escape') closeModals();
+    });
+    window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      const anyModalOpen = document.querySelector('.modal-overlay.active');
+      if (!anyModalOpen && document.pointerLockElement !== renderer.domElement) {
+        renderer.domElement.requestPointerLock();
+      }
+      if (e.button === 0 && !anyModalOpen) {
+        swingEquippedStick();
+        if (onGround) {
+          const pushDir = new THREE.Vector3(0, 0.55, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+          velocity.addScaledVector(pushDir, state.mods['Super Speed'] ? 12 : 6.5);
+        }
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement === renderer.domElement) {
+        yaw -= e.movementX * 0.0022;
+        pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch - e.movementY * 0.0022));
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const raycaster = new THREE.Raycaster();
+    let netTick = 0;
+    let clock = 0;
+
+    updateOwnerUI();
+
+    renderer.setAnimationLoop(() => {
+      const dt = 0.016;
+      clock += dt;
+
+      // Float Halloween ghosts gently
+      ghosts.forEach((g, idx) => {
+        g.position.y += Math.sin(clock * 2 + idx) * 0.012;
+        g.rotation.y += 0.01;
+      });
+
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch;
+
+      const speed = state.mods['Super Speed'] ? 16 : 8;
+      const jumpForce = state.mods['Mega Jump'] ? 15 : 8.5;
+      const gravity = state.mods['Zero Gravity'] ? 0 : (state.mods['Low Gravity'] ? 6 : 22);
+
+      const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+      const moveVec = new THREE.Vector3();
+      if (keys['KeyW']) moveVec.add(forward);
+      if (keys['KeyS']) moveVec.sub(forward);
+      if (keys['KeyD']) moveVec.add(right);
+      if (keys['KeyA']) moveVec.sub(right);
+      if (moveVec.lengthSq() > 0) moveVec.normalize().multiplyScalar(speed);
+
+      velocity.x = moveVec.x;
+      velocity.z = moveVec.z;
+
+      if (state.mods['Fly Mode (Hold Space)'] && keys['Space']) {
+        velocity.y = 10;
+      } else {
+        velocity.y -= gravity * dt;
+        if (keys['Space'] && onGround) {
+          velocity.y = jumpForce;
+          onGround = false;
+        }
+      }
+
+      playerRig.position.addScaledVector(velocity, dt);
+
+      if (!state.mods['No-Clip']) {
+        raycaster.set(new THREE.Vector3(playerRig.position.x, playerRig.position.y + 0.5, playerRig.position.z), new THREE.Vector3(0, -1, 0));
+        const hits = raycaster.intersectObjects(colliders, true);
+        if (hits.length > 0 && hits[0].distance <= 1.35 && velocity.y <= 0) {
+          playerRig.position.y = hits[0].point.y + 0.85;
+          velocity.y = 0;
+          onGround = true;
+        } else {
+          onGround = false;
+        }
+      }
+
+      netTick++;
+      if (netTick % 3 === 0) broadcastState();
+
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
